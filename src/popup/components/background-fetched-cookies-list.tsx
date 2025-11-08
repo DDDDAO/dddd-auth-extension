@@ -1061,26 +1061,14 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
           <div className="size-2 rounded-full bg-green-500 animate-pulse"></div>
           <span>自动抓取中（每5秒）</span>
         </div>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={triggerCookieFetch}
-            disabled={fetching}
-          >
-            {fetching ? "刷新中..." : "立即刷新"}
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              checkLocalStorage();
-              loadAll();
-            }}
-          >
-            调试
-          </Button>
-        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={triggerCookieFetch}
+          disabled={fetching}
+        >
+          {fetching ? "刷新中..." : "立即刷新"}
+        </Button>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
