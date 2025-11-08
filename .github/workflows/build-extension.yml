@@ -35,8 +35,8 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dddd-alpha-extension
-          path: dddd-alpha-extension.zip
+          name: dddd-auth-extension
+          path: dddd-auth-extension.zip
           if-no-files-found: error
 
       - name: Publish nightly release
@@ -47,7 +47,7 @@ jobs:
           prerelease: true
           allowUpdates: true
           removeArtifacts: true
-          artifacts: dddd-alpha-extension.zip
+          artifacts: dddd-auth-extension.zip
           artifactContentType: application/zip
           body: |
             Automated build from main branch commit ${{ github.sha }}.
