@@ -34,31 +34,31 @@ export function LoginForm({
       </div>
       <div className="flex flex-col space-y-2 text-center font-theo">
         <h1 className="text-lg font-semibold tracking-tight md:text-2xl">
-          Login with email
+          使用邮箱登录
         </h1>
         <p className="text-xs text-muted-foreground md:text-sm">
-          Enter your email and password to login.
+          输入您的邮箱和密码以登录。
         </p>
       </div>
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">邮箱</Label>
           <Input
             type="email"
             id="email"
             value={email}
-            placeholder="name@example.com"
+            placeholder="emial@example.com"
             onChange={onEmailChange}
             required
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password">密码</Label>
           <Input
             type="password"
             id="password"
             value={password}
-            placeholder="Password"
+            placeholder="password"
             onChange={onPasswordChange}
             required
           />
@@ -70,7 +70,7 @@ export function LoginForm({
           loading={loading}
           disabled={loading}
         >
-          Login
+          登录
         </Button>
       </form>
     </div>

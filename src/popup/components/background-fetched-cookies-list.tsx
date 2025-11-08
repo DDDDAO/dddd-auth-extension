@@ -112,7 +112,7 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
 
     // Wait a moment then fetch the newly collected data
     setTimeout(fetchData, 1000);
-    toast.success("Refreshing cookies from current tab");
+    toast.success("正在从当前标签页刷新 cookies");
   };
 
   const loadAll = async () => {
@@ -349,7 +349,7 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
 
       // Check if platform is linked
       if (!linkedId && !linkedStatuses[platform]) {
-        toast.error("Please link an auth method first");
+        toast.error("请先绑定一个认证方法");
         return;
       }
 
@@ -358,7 +358,7 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
       console.log("[sync] Using ID for sync:", idToUse);
 
       // Show immediate feedback for debounced operation
-      toast.info("Sync request queued...");
+      toast.info("同步请求已排队...");
 
       const result = await AuthService.debounceSync(platform, token, idToUse);
 
@@ -366,13 +366,13 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
       await new Promise((resolve) => setTimeout(resolve, 1200));
 
       if (result.success) {
-        toast.success("Sync completed successfully");
+        toast.success("同步成功完成");
       } else {
-        toast.error(result.message || "Sync failed");
+        toast.error(result.message || "同步失败");
       }
     } catch (error) {
       console.error("sync", error);
-      toast.error("Sync failed with uncaught error");
+      toast.error("同步失败（未捕获的错误）");
     } finally {
       setLoading(false);
     }
@@ -497,7 +497,7 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
       );
 
       if (result.success) {
-        toast.success("Synced successfully");
+        toast.success("同步成功");
 
         // If this was a creation (no selectedAuthMethod), we need to fetch the newly created method's ID
         if (!selectedAuthMethod) {
@@ -564,11 +564,11 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
           }
         }
       } else {
-        toast.error(result.message || "Sync failed");
+        toast.error(result.message || "同步失败");
       }
     } catch (error) {
       console.error("sync error", error);
-      toast.error("Operation failed with uncaught error");
+      toast.error("操作失败（未捕获的错误）");
     } finally {
       setLoading(false);
     }
@@ -587,9 +587,15 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
   };
 
   const binanceCard = () => {
+    // 查找所有包含 binance 或 suitechsui 的 cookie 存储
     const binanceCookies =
-      cookies["cookies_www.suitechsui.online"] ||
       cookies["cookies_www.binance.com"] ||
+      cookies["cookies_binance.com"] ||
+      cookies["cookies_www.suitechsui.online"] ||
+      cookies["cookies_suitechsui.online"] ||
+      Object.entries(cookies).find(([key]) =>
+        key.includes("binance") || key.includes("suitechsui")
+      )?.[1] ||
       [];
     const p20t = binanceCookies.find((c) => c.name === "p20t")?.value;
     const str = toCopiedString(p20t || "", csrfToken || "");
@@ -607,17 +613,23 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Binance</CardTitle>
+          <CardTitle
+            className="cursor-pointer hover:text-blue-500 hover:underline transition-colors"
+            onClick={() => chrome.tabs.create({ url: "https://www.binance.com" })}
+            title="点击访问 Binance 官网登录"
+          >
+            Binance
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-xs break-all">{displayStr}</div>
           {str && <CopyButton contentToCopy={str} />}
           {linkedMethod && (
             <div className="mt-2 text-xs text-muted-foreground">
-              <span className="text-green-400">Linked</span>
+              <span className="text-green-400">已绑定</span>
               <div className="grid grid-cols-2">
                 {col("ID", linkedMethod.id)}
-                {col("Nickname", linkedMethod.metadata["nickname"])}
+                {col("昵称", linkedMethod.metadata["nickname"])}
               </div>
             </div>
           )}
@@ -629,8 +641,9 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             disabled={!linked || !hasToken || loading}
             loading={loading}
             onClick={() => sync(EnumPlatform.BINANCE, str, linkedId)}
+            title={!linked ? "请先创建绑定" : !hasToken ? "请先登录交易所" : "更新 cookies 数据"}
           >
-            Sync
+            同步
           </Button>
           <Button
             variant="outline"
@@ -638,8 +651,9 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             disabled={!hasToken || loading}
             loading={loading}
             onClick={() => openSyncDialog(EnumPlatform.BINANCE, str, linkedId)}
+            title={!hasToken ? "请先登录交易所" : linked ? "切换绑定账户" : "创建账户绑定"}
           >
-            {hasToken ? (linked ? "Relink" : "Create") : "Link"}
+            {hasToken ? (linked ? "重新绑定" : "创建") : "绑定"}
           </Button>
         </CardFooter>
       </Card>
@@ -659,7 +673,13 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>OKX</CardTitle>
+          <CardTitle
+            className="cursor-pointer hover:text-blue-500 hover:underline transition-colors"
+            onClick={() => chrome.tabs.create({ url: "https://www.okx.com" })}
+            title="点击访问 OKX 官网登录"
+          >
+            OKX
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="break-all">
@@ -668,10 +688,10 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
           {okxToken && <CopyButton contentToCopy={okxToken} />}
           {linkedMethod && (
             <div className="mt-2 text-xs text-muted-foreground">
-              <span className="text-green-400">Linked</span>
+              <span className="text-green-400">已绑定</span>
               <div className="grid grid-cols-2 gap-2">
                 {col("ID", linkedMethod.id)}
-                {col("Nickname", linkedMethod.metadata["nickname"])}
+                {col("昵称", linkedMethod.metadata["nickname"])}
               </div>
             </div>
           )}
@@ -683,8 +703,9 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             disabled={!linked || !hasToken || loading}
             loading={loading}
             onClick={() => sync(EnumPlatform.OKX, okxToken, linkedId)}
+            title={!linked ? "请先创建绑定" : !hasToken ? "请先登录交易所" : "更新 cookies 数据"}
           >
-            Sync
+            同步
           </Button>
           <Button
             variant="outline"
@@ -692,8 +713,9 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             disabled={!hasToken || loading}
             loading={loading}
             onClick={() => openSyncDialog(EnumPlatform.OKX, okxToken, linkedId)}
+            title={!hasToken ? "请先登录交易所" : linked ? "切换绑定账户" : "创建账户绑定"}
           >
-            {hasToken ? (linked ? "Relink" : "Create") : "Link"}
+            {hasToken ? (linked ? "重新绑定" : "创建") : "绑定"}
           </Button>
         </CardFooter>
       </Card>
@@ -712,7 +734,13 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Bitget</CardTitle>
+          <CardTitle
+            className="cursor-pointer hover:text-blue-500 hover:underline transition-colors"
+            onClick={() => chrome.tabs.create({ url: "https://www.bitget.com" })}
+            title="点击访问 Bitget 官网登录"
+          >
+            Bitget
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="break-all">
@@ -721,10 +749,10 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
           {bitgetToken && <CopyButton contentToCopy={bitgetToken} />}
           {linkedMethod && (
             <div className="mt-2 text-xs text-muted-foreground">
-              <span className="text-green-400">Linked</span>
+              <span className="text-green-400">已绑定</span>
               <div className="grid grid-cols-2 gap-2">
                 {col("ID", linkedMethod.id)}
-                {col("Nickname", linkedMethod.metadata["nickname"])}
+                {col("昵称", linkedMethod.metadata["nickname"])}
               </div>
             </div>
           )}
@@ -736,8 +764,9 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             disabled={!linked || !hasToken || loading}
             loading={loading}
             onClick={() => sync(EnumPlatform.BITGET, bitgetToken, linkedId)}
+            title={!linked ? "请先创建绑定" : !hasToken ? "请先登录交易所" : "更新 cookies 数据"}
           >
-            Sync
+            同步
           </Button>
           <Button
             variant="outline"
@@ -747,8 +776,9 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             onClick={() =>
               openSyncDialog(EnumPlatform.BITGET, bitgetToken, linkedId)
             }
+            title={!hasToken ? "请先登录交易所" : linked ? "切换绑定账户" : "创建账户绑定"}
           >
-            {hasToken ? (linked ? "Relink" : "Create") : "Link"}
+            {hasToken ? (linked ? "重新绑定" : "创建") : "绑定"}
           </Button>
         </CardFooter>
       </Card>
@@ -766,7 +796,13 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Bybit</CardTitle>
+          <CardTitle
+            className="cursor-pointer hover:text-blue-500 hover:underline transition-colors"
+            onClick={() => chrome.tabs.create({ url: "https://www.bybit.com" })}
+            title="点击访问 Bybit 官网登录"
+          >
+            Bybit
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="break-all">
@@ -776,10 +812,10 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
 
           {linkedMethod && (
             <div className="mt-2 text-xs text-muted-foreground">
-              <span className="text-green-400">Linked</span>
+              <span className="text-green-400">已绑定</span>
               <div className="grid grid-cols-2 gap-2">
                 {col("ID", linkedMethod.id)}
-                {col("Nickname", linkedMethod.metadata["nickname"])}
+                {col("昵称", linkedMethod.metadata["nickname"])}
               </div>
             </div>
           )}
@@ -791,8 +827,9 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             loading={loading}
             onClick={() => sync(EnumPlatform.BYBIT, bybitToken, linkedId)}
             disabled={!linked || !hasToken || loading}
+            title={!linked ? "请先创建绑定" : !hasToken ? "请先登录交易所" : "更新 cookies 数据"}
           >
-            Sync
+            同步
           </Button>
           <Button
             variant="outline"
@@ -802,8 +839,9 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             onClick={() =>
               openSyncDialog(EnumPlatform.BYBIT, bybitToken, linkedId)
             }
+            title={!hasToken ? "请先登录交易所" : linked ? "切换绑定账户" : "创建账户绑定"}
           >
-            {hasToken ? (linked ? "Relink" : "Create") : "Link"}
+            {hasToken ? (linked ? "重新绑定" : "创建") : "绑定"}
           </Button>
         </CardFooter>
       </Card>
@@ -822,7 +860,13 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Gate.io</CardTitle>
+          <CardTitle
+            className="cursor-pointer hover:text-blue-500 hover:underline transition-colors"
+            onClick={() => chrome.tabs.create({ url: "https://www.gate.io" })}
+            title="点击访问 Gate.io 官网登录"
+          >
+            Gate.io
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="break-all">
@@ -831,10 +875,10 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
           {gateToken && <CopyButton contentToCopy={gateToken} />}
           {linkedMethod && (
             <div className="mt-2 text-xs text-muted-foreground">
-              <span className="text-green-400">Linked</span>
+              <span className="text-green-400">已绑定</span>
               <div className="grid grid-cols-2 gap-2">
                 {col("ID", linkedMethod.id)}
-                {col("Nickname", linkedMethod.metadata["nickname"])}
+                {col("昵称", linkedMethod.metadata["nickname"])}
               </div>
             </div>
           )}
@@ -846,8 +890,9 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             disabled={!linked || !hasToken || loading}
             loading={loading}
             onClick={() => sync(EnumPlatform.GATE, gateToken, linkedId)}
+            title={!linked ? "请先创建绑定" : !hasToken ? "请先登录交易所" : "更新 cookies 数据"}
           >
-            Sync
+            同步
           </Button>
           <Button
             variant="outline"
@@ -857,8 +902,9 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             onClick={() =>
               openSyncDialog(EnumPlatform.GATE, gateToken, linkedId)
             }
+            title={!hasToken ? "请先登录交易所" : linked ? "切换绑定账户" : "创建账户绑定"}
           >
-            {hasToken ? (linked ? "Relink" : "Create") : "Link"}
+            {hasToken ? (linked ? "重新绑定" : "创建") : "绑定"}
           </Button>
         </CardFooter>
       </Card>
@@ -880,16 +926,16 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
     return (
       <div className="flex flex-col gap-1">
         {row("ID", method.id)}
-        {row("Nickname", method.metadata["nickname"])}
+        {row("昵称", method.metadata["nickname"])}
         {row(
-          "Status",
+          "状态",
           <span
             className={cn({
               "text-green-400": method.active,
               "text-red-400": !method.active,
             })}
           >
-            {method.active ? "Active" : "Inactive"}
+            {method.active ? "活跃" : "未激活"}
           </span>
         )}
       </div>
@@ -898,9 +944,18 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
 
   return (
     <div className="mb-4 space-y-4">
+      <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-950">
+        <h3 className="mb-2 text-sm font-semibold text-blue-900 dark:text-blue-100">
+          💡 使用说明
+        </h3>
+        <div className="space-y-1 text-xs text-blue-800 dark:text-blue-200">
+          <p><strong>1. 首次绑定：</strong>点击交易所名称登录账户 → 点击"创建"</p>
+          <p><strong>2. 日常更新：</strong>如果 cookies 过期了，重新登录交易所账号后，点击"同步"按钮（无需重复创建）</p>
+        </div>
+      </div>
       <div className="flex items-center justify-between">
         <p className="text-sm text-gray-500">
-          The cookies here are fetched from your current tab every 5 seconds.
+          此处的 cookies 每 5 秒从您的当前标签页抓取。
         </p>
         <div className="flex gap-2">
           <Button
@@ -909,7 +964,7 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             onClick={triggerCookieFetch}
             disabled={fetching}
           >
-            {fetching ? "Refreshing..." : "Refresh Now"}
+            {fetching ? "刷新中..." : "立即刷新"}
           </Button>
           <Button
             size="sm"
@@ -919,7 +974,7 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
               loadAll();
             }}
           >
-            Debug
+            调试
           </Button>
         </div>
       </div>
@@ -934,12 +989,12 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {selectedAuthMethod ? "Link to Existing Auth" : "Create New Auth"}
+              {selectedAuthMethod ? "绑定到现有认证" : "创建新认证"}
             </DialogTitle>
             <DialogDescription>
               {selectedAuthMethod
-                ? "Link your cookies to an existing auth method."
-                : "Create a new auth method with your cookies."}
+                ? "将您的 cookies 绑定到现有认证方法。"
+                : "使用您的 cookies 创建新的认证方法。"}
             </DialogDescription>
           </DialogHeader>
           {selectedPlatform && (
@@ -954,7 +1009,7 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
               }}
             >
               <SelectTrigger className="h-auto">
-                <SelectValue placeholder="Select Auth ID">
+                <SelectValue placeholder="选择认证 ID">
                   {renderAuthMethodInfo(selectedAuthMethod, true)}
                 </SelectValue>
               </SelectTrigger>
@@ -974,14 +1029,14 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
           )}
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
+              <Button variant="outline">取消</Button>
             </DialogClose>
             <Button disabled={loading} loading={loading} onClick={handleSync}>
               {selectedAuthMethod && selectedToken
-                ? "Link & Sync"
+                ? "绑定并同步"
                 : selectedAuthMethod
-                ? "Link"
-                : "Create"}
+                ? "绑定"
+                : "创建"}
             </Button>
           </DialogFooter>
         </DialogContent>

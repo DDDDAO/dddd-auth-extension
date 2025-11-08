@@ -64,7 +64,7 @@ export function AuthMethodsList({
 }: AuthMethodsListProps) {
   if (methods.length === 0) {
     return (
-      <p className="text-muted-foreground">No authentication methods found.</p>
+      <p className="text-muted-foreground">未找到认证方法。</p>
     );
   }
 
@@ -73,22 +73,22 @@ export function AuthMethodsList({
     const diffDays = (diff / (1000 * 3600 * 24)).toFixed(1);
     const days = parseFloat(diffDays);
     return days === 0
-      ? "today"
-      : `${diffDays} ${days === 1 ? "day" : "days"} ago`;
+      ? "今天"
+      : `${diffDays} 天前`;
   };
 
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>id</TableHead>
-          <TableHead>platform</TableHead>
-          <TableHead>status</TableHead>
-          <TableHead>updatedAt</TableHead>
+          <TableHead>ID</TableHead>
+          <TableHead>平台</TableHead>
+          <TableHead>状态</TableHead>
+          <TableHead>更新时间</TableHead>
 
-          <TableHead>Value</TableHead>
-          <TableHead>Metadata</TableHead>
-          <TableHead>Actions</TableHead>
+          <TableHead>值</TableHead>
+          <TableHead>元数据</TableHead>
+          <TableHead>操作</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>

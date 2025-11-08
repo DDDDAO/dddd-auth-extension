@@ -37,13 +37,13 @@ export function Alert({
         <AlertDialogFooter>
           {type === "confirm" ? (
             <>
-              <AlertDialogCancel onClick={onCancel}>Cancel</AlertDialogCancel>
+              <AlertDialogCancel onClick={onCancel}>取消</AlertDialogCancel>
               <AlertDialogAction onClick={onConfirm}>
-                Continue
+                确认
               </AlertDialogAction>
             </>
           ) : (
-            <Button onClick={onClose}>Close</Button>
+            <Button onClick={onClose}>关闭</Button>
           )}
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -75,13 +75,13 @@ export default function Popup() {
           setPassword("");
           fetchAuthMethods();
         } else {
-          setError("Login successful but failed to get session data.");
+          setError("登录成功但获取会话数据失败。");
         }
       } else {
-        setError("Login failed. Please check your credentials.");
+        setError("登录失败。请检查您的凭据。");
       }
     } catch (err) {
-      setError("An error occurred during login.");
+      setError("登录过程中发生错误。");
     } finally {
       setLoading(false);
     }
@@ -89,8 +89,8 @@ export default function Popup() {
 
   const handleLogout = async () => {
     showAlert({
-      title: "Confirm Logout",
-      message: "Are you sure you want to log out?",
+      title: "确认退出",
+      message: "确定要退出登录吗？",
       type: "confirm",
       onConfirm: async () => {
         setLoading(true);
@@ -101,15 +101,15 @@ export default function Popup() {
             setAuthMethods([]);
           } else {
             showAlert({
-              title: "Error",
-              message: "Failed to log out",
+              title: "错误",
+              message: "退出登录失败",
               type: "error",
             });
           }
         } catch (err) {
           showAlert({
-            title: "Error",
-            message: "An error occurred while logging out",
+            title: "错误",
+            message: "退出登录时发生错误",
             type: "error",
           });
         } finally {
@@ -121,8 +121,8 @@ export default function Popup() {
 
   const handleDelete = async (id: number, platform: EnumPlatform) => {
     showAlert({
-      title: "Confirm Deletion",
-      message: "Are you sure you want to delete this authentication method?",
+      title: "确认删除",
+      message: "确定要删除此认证方法吗？",
       type: "confirm",
       onConfirm: async () => {
         setActionLoading(id);
@@ -131,22 +131,22 @@ export default function Popup() {
           if (success) {
             await fetchAuthMethods();
             showAlert({
-              title: "Success",
-              message: "Authentication method deleted successfully",
+              title: "成功",
+              message: "认证方法删除成功",
               type: "info",
             });
           } else {
             showAlert({
-              title: "Error",
-              message: "Failed to delete authentication method",
+              title: "错误",
+              message: "删除认证方法失败",
               type: "error",
             });
           }
         } catch (err) {
           showAlert({
-            title: "Error",
+            title: "错误",
             message:
-              "An error occurred while deleting the authentication method",
+              "删除认证方法时发生错误",
             type: "error",
           });
         } finally {
@@ -168,13 +168,13 @@ export default function Popup() {
         <div className="space-y-4">
           <div className="flex justify-between items-center">
             <p>
-              Welcome,
+              欢迎，
               <span className="text-lg font-semibold">
                 {session.user.email}
               </span>
             </p>
             <Button variant="destructive" size={"xs"} onClick={handleLogout}>
-              Logout
+              退出登录
             </Button>
           </div>
 
