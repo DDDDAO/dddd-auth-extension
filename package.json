@@ -3,13 +3,14 @@
   "version": "1.0.0",
   "description": "DDDD Authentication Sync Extension",
   "type": "module",
+  "packageManager": "pnpm@9.0.0",
   "scripts": {
     "generate-icons": "node scripts/generate-icons.js",
     "prebuild": "node scripts/generate-icons.js",
     "build": "tsc && vite build",
     "dev": "tsc && vite build --watch",
     "check": "tsc --noEmit",
-    "zip": "cd extension && zip -r ../dddd-auth-extension.zip manifest.json dist popup.html options.html content-loader.js logo-16.png logo-48.png logo-128.png logo.png logo.svg logo_with_name.svg tg_logo.svg github-mark.svg logo2.png -x '*.DS_Store' && cd ..",
+    "zip": "cd extension && zip -r ../dddd-auth-extension.zip manifest.json dist popup.html options.html content-loader.js logo-16.png logo-48.png logo-128.png logo.png logo.svg logo_with_name.svg tg_logo.svg github-mark.svg logo2.png -x '*.DS_Store' && cd .."
   },
   "dependencies": {
     "@radix-ui/react-accordion": "^1.1.2",
