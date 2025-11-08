@@ -157,58 +157,67 @@ export default function Popup() {
   };
 
   return (
-    <div className="min-w-[400px] p-8">
-      {loading ? (
-        <div className="flex justify-center items-center h-32">
-          <div className="translate-x-1">
-            <LoaderIcon className="mr-2 size-4 animate-spin" />
+    <div className="w-[700px] max-h-[600px] overflow-auto hide-scrollbar">
+      <div className="p-6">
+        {loading ? (
+          <div className="flex flex-col justify-center items-center h-48 space-y-4">
+            <LoaderIcon className="size-8 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground">加载中...</p>
           </div>
-        </div>
-      ) : session ? (
-        <div className="space-y-4">
-          <div className="flex justify-between items-center">
-            <p>
-              欢迎，
-              <span className="text-lg font-semibold">
-                {session.user.email}
-              </span>
-            </p>
-            <Button variant="destructive" size={"xs"} onClick={handleLogout}>
-              退出登录
-            </Button>
+        ) : session ? (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <div className="flex items-center justify-between pb-4 border-b">
+              <div className="flex items-center gap-4">
+                <img src="/logo-text.svg" alt="Logo" className="h-8" />
+                <div className="flex flex-col space-y-1">
+                  <p className="text-sm text-muted-foreground">欢迎回来</p>
+                  <p className="text-lg font-bold truncate max-w-[200px]" title={session.user.email}>
+                    {session.user.email}
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleLogout}
+                className="hover:bg-destructive hover:text-destructive-foreground transition-colors"
+              >
+                退出登录
+              </Button>
+            </div>
+
+            <BackgroundFetchedCookiesOrJwtTokenList authMethods={authMethods} />
+
+            <AuthMethodsList
+              methods={authMethods}
+              actionLoading={actionLoading}
+              onUpdate={() => {}}
+              onDelete={handleDelete}
+            />
           </div>
-
-          <BackgroundFetchedCookiesOrJwtTokenList authMethods={authMethods} />
-
-          <AuthMethodsList
-            methods={authMethods}
-            actionLoading={actionLoading}
-            onUpdate={() => {}}
-            onDelete={handleDelete}
+        ) : (
+          <LoginForm
+            email={email}
+            password={password}
+            error={error}
+            loading={loading}
+            onEmailChange={(e) => setEmail(e.target.value)}
+            onPasswordChange={(e) => setPassword(e.target.value)}
+            onSubmit={handleLogin}
           />
-        </div>
-      ) : (
-        <LoginForm
-          email={email}
-          password={password}
-          error={error}
-          loading={loading}
-          onEmailChange={(e) => setEmail(e.target.value)}
-          onPasswordChange={(e) => setPassword(e.target.value)}
-          onSubmit={handleLogin}
-        />
-      )}
+        )}
 
-      {alert.show && (
-        <Alert
-          title={alert.title}
-          message={alert.message}
-          type={alert.type}
-          onConfirm={alert.onConfirm}
-          onCancel={hideAlert}
-          onClose={hideAlert}
-        />
-      )}
+        {alert.show && (
+          <Alert
+            title={alert.title}
+            message={alert.message}
+            type={alert.type}
+            onConfirm={alert.onConfirm}
+            onCancel={hideAlert}
+            onClose={hideAlert}
+          />
+        )}
+      </div>
     </div>
   );
 }
