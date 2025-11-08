@@ -75,13 +75,13 @@ export default function Popup() {
           setPassword("");
           fetchAuthMethods();
         } else {
-          setError("Login successful but failed to get session data.");
+          setError("登录成功但获取会话数据失败。");
         }
       } else {
-        setError("Login failed. Please check your credentials.");
+        setError("登录失败。请检查您的凭据。");
       }
     } catch (err) {
-      setError("An error occurred during login.");
+      setError("登录过程中发生错误。");
     } finally {
       setLoading(false);
     }
@@ -89,8 +89,8 @@ export default function Popup() {
 
   const handleLogout = async () => {
     showAlert({
-      title: "Confirm Logout",
-      message: "Are you sure you want to log out?",
+      title: "确认退出",
+      message: "确定要退出登录吗？",
       type: "confirm",
       onConfirm: async () => {
         setLoading(true);
@@ -101,15 +101,15 @@ export default function Popup() {
             setAuthMethods([]);
           } else {
             showAlert({
-              title: "Error",
-              message: "Failed to log out",
+              title: "错误",
+              message: "退出登录失败",
               type: "error",
             });
           }
         } catch (err) {
           showAlert({
-            title: "Error",
-            message: "An error occurred while logging out",
+            title: "错误",
+            message: "退出登录时发生错误",
             type: "error",
           });
         } finally {
@@ -121,8 +121,8 @@ export default function Popup() {
 
   const handleDelete = async (id: number, platform: EnumPlatform) => {
     showAlert({
-      title: "Confirm Deletion",
-      message: "Are you sure you want to delete this authentication method?",
+      title: "确认删除",
+      message: "确定要删除此认证方法吗？",
       type: "confirm",
       onConfirm: async () => {
         setActionLoading(id);
@@ -131,22 +131,22 @@ export default function Popup() {
           if (success) {
             await fetchAuthMethods();
             showAlert({
-              title: "Success",
-              message: "Authentication method deleted successfully",
+              title: "成功",
+              message: "认证方法删除成功",
               type: "info",
             });
           } else {
             showAlert({
-              title: "Error",
-              message: "Failed to delete authentication method",
+              title: "错误",
+              message: "删除认证方法失败",
               type: "error",
             });
           }
         } catch (err) {
           showAlert({
-            title: "Error",
+            title: "错误",
             message:
-              "An error occurred while deleting the authentication method",
+              "删除认证方法时发生错误",
             type: "error",
           });
         } finally {
@@ -157,58 +157,67 @@ export default function Popup() {
   };
 
   return (
-    <div className="min-w-[400px] p-8">
-      {loading ? (
-        <div className="flex justify-center items-center h-32">
-          <div className="translate-x-1">
-            <LoaderIcon className="mr-2 size-4 animate-spin" />
+    <div className="w-[700px] max-h-[600px] overflow-auto hide-scrollbar">
+      <div className="p-6">
+        {loading ? (
+          <div className="flex flex-col justify-center items-center h-48 space-y-4">
+            <LoaderIcon className="size-8 animate-spin text-primary" />
+            <p className="text-sm text-muted-foreground">加载中...</p>
           </div>
-        </div>
-      ) : session ? (
-        <div className="space-y-4">
-          <div className="flex justify-between items-center">
-            <p>
-              Welcome,
-              <span className="text-lg font-semibold">
-                {session.user.email}
-              </span>
-            </p>
-            <Button variant="destructive" size={"xs"} onClick={handleLogout}>
-              Logout
-            </Button>
+        ) : session ? (
+          <div className="space-y-6 animate-in fade-in duration-300">
+            <div className="flex items-center justify-between pb-4 border-b">
+              <div className="flex items-center gap-4">
+                <img src="/logo-text.svg" alt="Logo" className="h-8" />
+                <div className="flex flex-col space-y-1">
+                  <p className="text-sm text-muted-foreground">欢迎回来</p>
+                  <p className="text-lg font-bold truncate max-w-[200px]" title={session.user.email}>
+                    {session.user.email}
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleLogout}
+                className="hover:bg-destructive hover:text-destructive-foreground transition-colors"
+              >
+                退出登录
+              </Button>
+            </div>
+
+            <BackgroundFetchedCookiesOrJwtTokenList authMethods={authMethods} />
+
+            <AuthMethodsList
+              methods={authMethods}
+              actionLoading={actionLoading}
+              onUpdate={() => {}}
+              onDelete={handleDelete}
+            />
           </div>
-
-          <BackgroundFetchedCookiesOrJwtTokenList authMethods={authMethods} />
-
-          <AuthMethodsList
-            methods={authMethods}
-            actionLoading={actionLoading}
-            onUpdate={() => {}}
-            onDelete={handleDelete}
+        ) : (
+          <LoginForm
+            email={email}
+            password={password}
+            error={error}
+            loading={loading}
+            onEmailChange={(e) => setEmail(e.target.value)}
+            onPasswordChange={(e) => setPassword(e.target.value)}
+            onSubmit={handleLogin}
           />
-        </div>
-      ) : (
-        <LoginForm
-          email={email}
-          password={password}
-          error={error}
-          loading={loading}
-          onEmailChange={(e) => setEmail(e.target.value)}
-          onPasswordChange={(e) => setPassword(e.target.value)}
-          onSubmit={handleLogin}
-        />
-      )}
+        )}
 
-      {alert.show && (
-        <Alert
-          title={alert.title}
-          message={alert.message}
-          type={alert.type}
-          onConfirm={alert.onConfirm}
-          onCancel={hideAlert}
-          onClose={hideAlert}
-        />
-      )}
+        {alert.show && (
+          <Alert
+            title={alert.title}
+            message={alert.message}
+            type={alert.type}
+            onConfirm={alert.onConfirm}
+            onCancel={hideAlert}
+            onClose={hideAlert}
+          />
+        )}
+      </div>
     </div>
   );
 }

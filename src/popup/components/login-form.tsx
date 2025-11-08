@@ -28,49 +28,63 @@ export function LoginForm({
   onSubmit,
 }: LoginFormProps) {
   return (
-    <div className="grid gap-6">
-      <div className="flex justify-left">
-        <img src="/logo-text.svg" alt="logo" className="w-24" />
+    <div className="grid gap-6 animate-in fade-in duration-300">
+      <div className="flex justify-center">
+        <img
+          src="/logo-text.svg"
+          alt="logo"
+          className="w-32 transition-transform hover:scale-105"
+        />
       </div>
-      <div className="flex flex-col space-y-2 text-center font-theo">
-        <h1 className="text-lg font-semibold tracking-tight md:text-2xl">
-          Login with email
+      <div className="flex flex-col space-y-3 text-center">
+        <h1 className="text-xl font-bold tracking-tight">
+          使用邮箱登录
         </h1>
-        <p className="text-xs text-muted-foreground md:text-sm">
-          Enter your email and password to login.
+        <p className="text-sm text-muted-foreground">
+          输入您的邮箱和密码以登录
         </p>
       </div>
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email" className="text-sm font-medium">
+            邮箱
+          </Label>
           <Input
             type="email"
             id="email"
             value={email}
-            placeholder="name@example.com"
+            placeholder="email@example.com"
             onChange={onEmailChange}
             required
+            className="transition-all focus:ring-2"
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password" className="text-sm font-medium">
+            密码
+          </Label>
           <Input
             type="password"
             id="password"
             value={password}
-            placeholder="Password"
+            placeholder="输入密码"
             onChange={onPasswordChange}
             required
+            className="transition-all focus:ring-2"
           />
         </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && (
+          <div className="rounded-md bg-destructive/10 p-3 animate-in fade-in slide-in-from-top-1 duration-300">
+            <p className="text-sm text-destructive font-medium">{error}</p>
+          </div>
+        )}
         <Button
           type="submit"
-          className="w-full"
+          className="w-full transition-all hover:shadow-lg"
           loading={loading}
           disabled={loading}
         >
-          Login
+          登录
         </Button>
       </form>
     </div>

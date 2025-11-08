@@ -64,7 +64,9 @@ export function AuthMethodsList({
 }: AuthMethodsListProps) {
   if (methods.length === 0) {
     return (
-      <p className="text-muted-foreground">No authentication methods found.</p>
+      <div className="rounded-lg border-2 border-dashed border-muted-foreground/20 p-8 text-center">
+        <p className="text-sm text-muted-foreground">未找到认证方法</p>
+      </div>
     );
   }
 
@@ -73,80 +75,90 @@ export function AuthMethodsList({
     const diffDays = (diff / (1000 * 3600 * 24)).toFixed(1);
     const days = parseFloat(diffDays);
     return days === 0
-      ? "today"
-      : `${diffDays} ${days === 1 ? "day" : "days"} ago`;
+      ? "今天"
+      : `${diffDays} 天前`;
   };
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>id</TableHead>
-          <TableHead>platform</TableHead>
-          <TableHead>status</TableHead>
-          <TableHead>updatedAt</TableHead>
-
-          <TableHead>Value</TableHead>
-          <TableHead>Metadata</TableHead>
-          <TableHead>Actions</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {methods.map((dc) => (
-          <TableRow key={dc.id}>
-            <TableCell>{dc.id}</TableCell>
-            <TableCell>{dc.platform}</TableCell>
-
-            <TableCell>
-              <Badge
-                className={cn("text-white", {
-                  "bg-green-500": dc.active,
-                  "bg-red-500": !dc.active,
-                })}
-                variant={"outline"}
-              >
-                {dc.active ? (
-                  <CheckIcon className="size-4" />
-                ) : (
-                  <XIcon className="size-4" />
-                )}
-              </Badge>
-            </TableCell>
-            <TableCell>
-              <div className="flex flex-col space-y-1">
-                <span>
-                  {new Date(dc.updatedAt)
-                    .toLocaleString("en-US", {
-                      hour12: false,
-                      year: "numeric",
-                      month: "2-digit",
-                      day: "2-digit",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      second: "2-digit",
-                    })
-                    .replace(",", "")}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {timeDiff(new Date(dc.updatedAt), new Date())}
-                </span>
-              </div>
-            </TableCell>
-
-            <TableCell>
-              <div className="break-all">{obfuscate(dc.value)}</div>
-            </TableCell>
-            <TableCell>
-              <JsonDisplay data={dc.metadata as Record<string, any>} />
-            </TableCell>
-            <TableCell>
-              <IconButton onClick={() => onDelete(dc.id, dc.platform)}>
-                <XIcon />
-              </IconButton>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <div className="space-y-3">
+      <h3 className="text-sm font-semibold text-muted-foreground">认证记录</h3>
+      <div className="rounded-lg border">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/50">
+              <TableHead className="w-[60px]">ID</TableHead>
+              <TableHead className="w-[100px]">平台</TableHead>
+              <TableHead className="w-[80px]">状态</TableHead>
+              <TableHead className="w-[160px]">更新时间</TableHead>
+              <TableHead className="w-[120px]">值</TableHead>
+              <TableHead>元数据</TableHead>
+              <TableHead className="w-[60px]">操作</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {methods.map((dc) => (
+              <TableRow key={dc.id} className="hover:bg-muted/30 transition-colors">
+                <TableCell className="font-mono text-xs">{dc.id}</TableCell>
+                <TableCell>
+                  <span className="inline-flex items-center rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300">
+                    {dc.platform}
+                  </span>
+                </TableCell>
+                <TableCell>
+                  <Badge
+                    className={cn("gap-1 shadow-sm", {
+                      "bg-green-500 hover:bg-green-600 text-white": dc.active,
+                      "bg-red-500 hover:bg-red-600 text-white": !dc.active,
+                    })}
+                    variant={"default"}
+                  >
+                    {dc.active ? (
+                      <CheckIcon className="size-3" />
+                    ) : (
+                      <XIcon className="size-3" />
+                    )}
+                    {dc.active ? "活跃" : "失效"}
+                  </Badge>
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-col space-y-1">
+                    <span className="text-xs font-medium">
+                      {new Date(dc.updatedAt)
+                        .toLocaleString("zh-CN", {
+                          hour12: false,
+                          year: "numeric",
+                          month: "2-digit",
+                          day: "2-digit",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {timeDiff(new Date(dc.updatedAt), new Date())}
+                    </span>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div className="text-xs font-mono break-all text-muted-foreground">
+                    {obfuscate(dc.value)}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <JsonDisplay data={dc.metadata as Record<string, any>} />
+                </TableCell>
+                <TableCell>
+                  <IconButton
+                    onClick={() => onDelete(dc.id, dc.platform)}
+                    className="hover:bg-destructive/10 hover:text-destructive transition-colors"
+                  >
+                    <XIcon className="size-4" />
+                  </IconButton>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
   );
 }

@@ -112,7 +112,7 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
 
     // Wait a moment then fetch the newly collected data
     setTimeout(fetchData, 1000);
-    toast.success("Refreshing cookies from current tab");
+    toast.success("正在从当前标签页刷新 cookies");
   };
 
   const loadAll = async () => {
@@ -349,7 +349,7 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
 
       // Check if platform is linked
       if (!linkedId && !linkedStatuses[platform]) {
-        toast.error("Please link an auth method first");
+        toast.error("请先绑定一个认证方法");
         return;
       }
 
@@ -358,7 +358,7 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
       console.log("[sync] Using ID for sync:", idToUse);
 
       // Show immediate feedback for debounced operation
-      toast.info("Sync request queued...");
+      toast.info("同步请求已排队...");
 
       const result = await AuthService.debounceSync(platform, token, idToUse);
 
@@ -366,13 +366,13 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
       await new Promise((resolve) => setTimeout(resolve, 1200));
 
       if (result.success) {
-        toast.success("Sync completed successfully");
+        toast.success("同步成功完成");
       } else {
-        toast.error(result.message || "Sync failed");
+        toast.error(result.message || "同步失败");
       }
     } catch (error) {
       console.error("sync", error);
-      toast.error("Sync failed with uncaught error");
+      toast.error("同步失败（未捕获的错误）");
     } finally {
       setLoading(false);
     }
@@ -497,7 +497,7 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
       );
 
       if (result.success) {
-        toast.success("Synced successfully");
+        toast.success("同步成功");
 
         // If this was a creation (no selectedAuthMethod), we need to fetch the newly created method's ID
         if (!selectedAuthMethod) {
@@ -564,11 +564,11 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
           }
         }
       } else {
-        toast.error(result.message || "Sync failed");
+        toast.error(result.message || "同步失败");
       }
     } catch (error) {
       console.error("sync error", error);
-      toast.error("Operation failed with uncaught error");
+      toast.error("操作失败（未捕获的错误）");
     } finally {
       setLoading(false);
     }
@@ -587,9 +587,15 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
   };
 
   const binanceCard = () => {
+    // 查找所有包含 binance 或 suitechsui 的 cookie 存储
     const binanceCookies =
-      cookies["cookies_www.suitechsui.online"] ||
       cookies["cookies_www.binance.com"] ||
+      cookies["cookies_binance.com"] ||
+      cookies["cookies_www.suitechsui.online"] ||
+      cookies["cookies_suitechsui.online"] ||
+      Object.entries(cookies).find(([key]) =>
+        key.includes("binance") || key.includes("suitechsui")
+      )?.[1] ||
       [];
     const p20t = binanceCookies.find((c) => c.name === "p20t")?.value;
     const str = toCopiedString(p20t || "", csrfToken || "");
@@ -605,23 +611,51 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
     const hasToken = !!str;
 
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Binance</CardTitle>
+      <Card className="hover:shadow-md transition-shadow">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle
+              className="cursor-pointer text-xl font-bold hover:text-blue-600 dark:hover:text-blue-400 transition-all duration-200 hover:scale-105 flex items-center gap-1.5"
+              onClick={() => chrome.tabs.create({ url: "https://www.binance.com" })}
+              title="点击访问 Binance 官网登录"
+            >
+              Binance
+            </CardTitle>
+            {linked && (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-green-100 dark:bg-green-900/30 border border-green-300 dark:border-green-700">
+                <div className="size-2 rounded-full bg-green-500 animate-pulse"></div>
+                <span className="text-sm font-semibold text-green-700 dark:text-green-300">已绑定</span>
+              </div>
+            )}
+          </div>
         </CardHeader>
-        <CardContent>
-          <div className="text-xs break-all">{displayStr}</div>
-          {str && <CopyButton contentToCopy={str} />}
+
+        <CardContent className="space-y-3">
           {linkedMethod && (
-            <div className="mt-2 text-xs text-muted-foreground">
-              <span className="text-green-400">Linked</span>
-              <div className="grid grid-cols-2">
-                {col("ID", linkedMethod.id)}
-                {col("Nickname", linkedMethod.metadata["nickname"])}
+            <div className="flex flex-wrap gap-2 items-center">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-100 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700">
+                <span className="text-xs font-medium text-purple-700 dark:text-purple-300">ID:</span>
+                <span className="text-xs font-bold text-purple-900 dark:text-purple-100">{linkedMethod.id}</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-100 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700">
+                <span className="text-xs font-medium text-amber-700 dark:text-amber-300">昵称:</span>
+                <span className="text-xs font-bold text-amber-900 dark:text-amber-100">{linkedMethod.metadata["nickname"]}</span>
+              </div>
+            </div>
+          )}
+          {str && (
+            <div className="space-y-2">
+              <div className="text-xs text-muted-foreground font-medium">Token 值:</div>
+              <div className="flex items-center gap-2 p-2 rounded-md bg-muted/50 border">
+                <code className="flex-1 text-xs font-mono break-all text-muted-foreground">
+                  {obfuscate(str)}
+                </code>
+                <CopyButton contentToCopy={str} />
               </div>
             </div>
           )}
         </CardContent>
+
         <CardFooter className="flex gap-2">
           <Button
             variant="outline"
@@ -629,17 +663,19 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             disabled={!linked || !hasToken || loading}
             loading={loading}
             onClick={() => sync(EnumPlatform.BINANCE, str, linkedId)}
+            className="flex-1"
           >
-            Sync
+            同步
           </Button>
           <Button
-            variant="outline"
+            variant={hasToken && !linked ? "default" : "outline"}
             size="sm"
             disabled={!hasToken || loading}
             loading={loading}
             onClick={() => openSyncDialog(EnumPlatform.BINANCE, str, linkedId)}
+            className="flex-1"
           >
-            {hasToken ? (linked ? "Relink" : "Create") : "Link"}
+            {hasToken ? (linked ? "切换" : "创建") : "绑定"}
           </Button>
         </CardFooter>
       </Card>
@@ -657,25 +693,51 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
     const hasToken = !!okxToken;
 
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>OKX</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="break-all">
-            {obfuscate(okxToken) || "NO OKX TOKEN"}
+      <Card className="hover:shadow-md transition-shadow">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle
+              className="cursor-pointer text-xl font-bold hover:text-blue-600 dark:hover:text-blue-400 transition-all duration-200 hover:scale-105"
+              onClick={() => chrome.tabs.create({ url: "https://www.okx.com" })}
+              title="点击访问 OKX 官网登录"
+            >
+              OKX
+            </CardTitle>
+            {linked && (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-green-100 dark:bg-green-900/30 border border-green-300 dark:border-green-700">
+                <div className="size-2 rounded-full bg-green-500 animate-pulse"></div>
+                <span className="text-sm font-semibold text-green-700 dark:text-green-300">已绑定</span>
+              </div>
+            )}
           </div>
-          {okxToken && <CopyButton contentToCopy={okxToken} />}
+        </CardHeader>
+
+        <CardContent className="space-y-3">
           {linkedMethod && (
-            <div className="mt-2 text-xs text-muted-foreground">
-              <span className="text-green-400">Linked</span>
-              <div className="grid grid-cols-2 gap-2">
-                {col("ID", linkedMethod.id)}
-                {col("Nickname", linkedMethod.metadata["nickname"])}
+            <div className="flex flex-wrap gap-2 items-center">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-100 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700">
+                <span className="text-xs font-medium text-purple-700 dark:text-purple-300">ID:</span>
+                <span className="text-xs font-bold text-purple-900 dark:text-purple-100">{linkedMethod.id}</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-100 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700">
+                <span className="text-xs font-medium text-amber-700 dark:text-amber-300">昵称:</span>
+                <span className="text-xs font-bold text-amber-900 dark:text-amber-100">{linkedMethod.metadata["nickname"]}</span>
+              </div>
+            </div>
+          )}
+          {okxToken && (
+            <div className="space-y-2">
+              <div className="text-xs text-muted-foreground font-medium">Token 值:</div>
+              <div className="flex items-center gap-2 p-2 rounded-md bg-muted/50 border">
+                <code className="flex-1 text-xs font-mono break-all text-muted-foreground">
+                  {obfuscate(okxToken)}
+                </code>
+                <CopyButton contentToCopy={okxToken} />
               </div>
             </div>
           )}
         </CardContent>
+
         <CardFooter className="flex gap-2">
           <Button
             variant="outline"
@@ -683,17 +745,19 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             disabled={!linked || !hasToken || loading}
             loading={loading}
             onClick={() => sync(EnumPlatform.OKX, okxToken, linkedId)}
+            className="flex-1"
           >
-            Sync
+            同步
           </Button>
           <Button
-            variant="outline"
+            variant={hasToken && !linked ? "default" : "outline"}
             size="sm"
             disabled={!hasToken || loading}
             loading={loading}
             onClick={() => openSyncDialog(EnumPlatform.OKX, okxToken, linkedId)}
+            className="flex-1"
           >
-            {hasToken ? (linked ? "Relink" : "Create") : "Link"}
+            {hasToken ? (linked ? "切换" : "创建") : "绑定"}
           </Button>
         </CardFooter>
       </Card>
@@ -710,25 +774,51 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
     const linked = !!linkedId;
     const hasToken = !!bitgetToken;
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Bitget</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="break-all">
-            {obfuscate(bitgetToken) || "NO BITGET TOKEN"}
+      <Card className="hover:shadow-md transition-shadow">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle
+              className="cursor-pointer text-xl font-bold hover:text-blue-600 dark:hover:text-blue-400 transition-all duration-200 hover:scale-105"
+              onClick={() => chrome.tabs.create({ url: "https://www.bitget.com" })}
+              title="点击访问 Bitget 官网登录"
+            >
+              Bitget
+            </CardTitle>
+            {linked && (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-green-100 dark:bg-green-900/30 border border-green-300 dark:border-green-700">
+                <div className="size-2 rounded-full bg-green-500 animate-pulse"></div>
+                <span className="text-sm font-semibold text-green-700 dark:text-green-300">已绑定</span>
+              </div>
+            )}
           </div>
-          {bitgetToken && <CopyButton contentToCopy={bitgetToken} />}
+        </CardHeader>
+
+        <CardContent className="space-y-3">
           {linkedMethod && (
-            <div className="mt-2 text-xs text-muted-foreground">
-              <span className="text-green-400">Linked</span>
-              <div className="grid grid-cols-2 gap-2">
-                {col("ID", linkedMethod.id)}
-                {col("Nickname", linkedMethod.metadata["nickname"])}
+            <div className="flex flex-wrap gap-2 items-center">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-100 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700">
+                <span className="text-xs font-medium text-purple-700 dark:text-purple-300">ID:</span>
+                <span className="text-xs font-bold text-purple-900 dark:text-purple-100">{linkedMethod.id}</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-100 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700">
+                <span className="text-xs font-medium text-amber-700 dark:text-amber-300">昵称:</span>
+                <span className="text-xs font-bold text-amber-900 dark:text-amber-100">{linkedMethod.metadata["nickname"]}</span>
+              </div>
+            </div>
+          )}
+          {bitgetToken && (
+            <div className="space-y-2">
+              <div className="text-xs text-muted-foreground font-medium">Token 值:</div>
+              <div className="flex items-center gap-2 p-2 rounded-md bg-muted/50 border">
+                <code className="flex-1 text-xs font-mono break-all text-muted-foreground">
+                  {obfuscate(bitgetToken)}
+                </code>
+                <CopyButton contentToCopy={bitgetToken} />
               </div>
             </div>
           )}
         </CardContent>
+
         <CardFooter className="flex gap-2">
           <Button
             variant="outline"
@@ -736,19 +826,21 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             disabled={!linked || !hasToken || loading}
             loading={loading}
             onClick={() => sync(EnumPlatform.BITGET, bitgetToken, linkedId)}
+            className="flex-1"
           >
-            Sync
+            同步
           </Button>
           <Button
-            variant="outline"
+            variant={hasToken && !linked ? "default" : "outline"}
             size="sm"
             disabled={!hasToken || loading}
             loading={loading}
             onClick={() =>
               openSyncDialog(EnumPlatform.BITGET, bitgetToken, linkedId)
             }
+            className="flex-1"
           >
-            {hasToken ? (linked ? "Relink" : "Create") : "Link"}
+            {hasToken ? (linked ? "切换" : "创建") : "绑定"}
           </Button>
         </CardFooter>
       </Card>
@@ -764,26 +856,51 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
     const linked = !!linkedId;
     const hasToken = !!bybitToken;
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Bybit</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="break-all">
-            {obfuscate(bybitToken) || "NO BYBIT TOKEN"}
+      <Card className="hover:shadow-md transition-shadow">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle
+              className="cursor-pointer text-xl font-bold hover:text-blue-600 dark:hover:text-blue-400 transition-all duration-200 hover:scale-105"
+              onClick={() => chrome.tabs.create({ url: "https://www.bybit.com" })}
+              title="点击访问 Bybit 官网登录"
+            >
+              Bybit
+            </CardTitle>
+            {linked && (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-green-100 dark:bg-green-900/30 border border-green-300 dark:border-green-700">
+                <div className="size-2 rounded-full bg-green-500 animate-pulse"></div>
+                <span className="text-sm font-semibold text-green-700 dark:text-green-300">已绑定</span>
+              </div>
+            )}
           </div>
-          {bybitToken && <CopyButton contentToCopy={bybitToken} />}
+        </CardHeader>
 
+        <CardContent className="space-y-3">
           {linkedMethod && (
-            <div className="mt-2 text-xs text-muted-foreground">
-              <span className="text-green-400">Linked</span>
-              <div className="grid grid-cols-2 gap-2">
-                {col("ID", linkedMethod.id)}
-                {col("Nickname", linkedMethod.metadata["nickname"])}
+            <div className="flex flex-wrap gap-2 items-center">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-100 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700">
+                <span className="text-xs font-medium text-purple-700 dark:text-purple-300">ID:</span>
+                <span className="text-xs font-bold text-purple-900 dark:text-purple-100">{linkedMethod.id}</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-100 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700">
+                <span className="text-xs font-medium text-amber-700 dark:text-amber-300">昵称:</span>
+                <span className="text-xs font-bold text-amber-900 dark:text-amber-100">{linkedMethod.metadata["nickname"]}</span>
+              </div>
+            </div>
+          )}
+          {bybitToken && (
+            <div className="space-y-2">
+              <div className="text-xs text-muted-foreground font-medium">Token 值:</div>
+              <div className="flex items-center gap-2 p-2 rounded-md bg-muted/50 border">
+                <code className="flex-1 text-xs font-mono break-all text-muted-foreground">
+                  {obfuscate(bybitToken)}
+                </code>
+                <CopyButton contentToCopy={bybitToken} />
               </div>
             </div>
           )}
         </CardContent>
+
         <CardFooter className="flex gap-2">
           <Button
             variant="outline"
@@ -791,19 +908,21 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             loading={loading}
             onClick={() => sync(EnumPlatform.BYBIT, bybitToken, linkedId)}
             disabled={!linked || !hasToken || loading}
+            className="flex-1"
           >
-            Sync
+            同步
           </Button>
           <Button
-            variant="outline"
+            variant={hasToken && !linked ? "default" : "outline"}
             size="sm"
             disabled={!hasToken || loading}
             loading={loading}
             onClick={() =>
               openSyncDialog(EnumPlatform.BYBIT, bybitToken, linkedId)
             }
+            className="flex-1"
           >
-            {hasToken ? (linked ? "Relink" : "Create") : "Link"}
+            {hasToken ? (linked ? "切换" : "创建") : "绑定"}
           </Button>
         </CardFooter>
       </Card>
@@ -820,25 +939,51 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
     const hasToken = !!gateToken;
 
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Gate.io</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="break-all">
-            {obfuscate(gateToken) || "NO GATE TOKEN"}
+      <Card className="hover:shadow-md transition-shadow">
+        <CardHeader className="pb-3">
+          <div className="flex items-center justify-between">
+            <CardTitle
+              className="cursor-pointer text-xl font-bold hover:text-blue-600 dark:hover:text-blue-400 transition-all duration-200 hover:scale-105"
+              onClick={() => chrome.tabs.create({ url: "https://www.gate.io" })}
+              title="点击访问 Gate.io 官网登录"
+            >
+              Gate.io
+            </CardTitle>
+            {linked && (
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-green-100 dark:bg-green-900/30 border border-green-300 dark:border-green-700">
+                <div className="size-2 rounded-full bg-green-500 animate-pulse"></div>
+                <span className="text-sm font-semibold text-green-700 dark:text-green-300">已绑定</span>
+              </div>
+            )}
           </div>
-          {gateToken && <CopyButton contentToCopy={gateToken} />}
+        </CardHeader>
+
+        <CardContent className="space-y-3">
           {linkedMethod && (
-            <div className="mt-2 text-xs text-muted-foreground">
-              <span className="text-green-400">Linked</span>
-              <div className="grid grid-cols-2 gap-2">
-                {col("ID", linkedMethod.id)}
-                {col("Nickname", linkedMethod.metadata["nickname"])}
+            <div className="flex flex-wrap gap-2 items-center">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-100 dark:bg-purple-900/30 border border-purple-200 dark:border-purple-700">
+                <span className="text-xs font-medium text-purple-700 dark:text-purple-300">ID:</span>
+                <span className="text-xs font-bold text-purple-900 dark:text-purple-100">{linkedMethod.id}</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-100 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700">
+                <span className="text-xs font-medium text-amber-700 dark:text-amber-300">昵称:</span>
+                <span className="text-xs font-bold text-amber-900 dark:text-amber-100">{linkedMethod.metadata["nickname"]}</span>
+              </div>
+            </div>
+          )}
+          {gateToken && (
+            <div className="space-y-2">
+              <div className="text-xs text-muted-foreground font-medium">Token 值:</div>
+              <div className="flex items-center gap-2 p-2 rounded-md bg-muted/50 border">
+                <code className="flex-1 text-xs font-mono break-all text-muted-foreground">
+                  {obfuscate(gateToken)}
+                </code>
+                <CopyButton contentToCopy={gateToken} />
               </div>
             </div>
           )}
         </CardContent>
+
         <CardFooter className="flex gap-2">
           <Button
             variant="outline"
@@ -846,19 +991,21 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
             disabled={!linked || !hasToken || loading}
             loading={loading}
             onClick={() => sync(EnumPlatform.GATE, gateToken, linkedId)}
+            className="flex-1"
           >
-            Sync
+            同步
           </Button>
           <Button
-            variant="outline"
+            variant={hasToken && !linked ? "default" : "outline"}
             size="sm"
             disabled={!hasToken || loading}
             loading={loading}
             onClick={() =>
               openSyncDialog(EnumPlatform.GATE, gateToken, linkedId)
             }
+            className="flex-1"
           >
-            {hasToken ? (linked ? "Relink" : "Create") : "Link"}
+            {hasToken ? (linked ? "切换" : "创建") : "绑定"}
           </Button>
         </CardFooter>
       </Card>
@@ -880,16 +1027,16 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
     return (
       <div className="flex flex-col gap-1">
         {row("ID", method.id)}
-        {row("Nickname", method.metadata["nickname"])}
+        {row("昵称", method.metadata["nickname"])}
         {row(
-          "Status",
+          "状态",
           <span
             className={cn({
               "text-green-400": method.active,
               "text-red-400": !method.active,
             })}
           >
-            {method.active ? "Active" : "Inactive"}
+            {method.active ? "活跃" : "未激活"}
           </span>
         )}
       </div>
@@ -897,33 +1044,34 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
   };
 
   return (
-    <div className="mb-4 space-y-4">
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-500">
-          The cookies here are fetched from your current tab every 5 seconds.
-        </p>
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={triggerCookieFetch}
-            disabled={fetching}
-          >
-            {fetching ? "Refreshing..." : "Refresh Now"}
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              checkLocalStorage();
-              loadAll();
-            }}
-          >
-            Debug
-          </Button>
+    <div className="space-y-4">
+      <div className="rounded-lg border border-blue-200 bg-blue-50 dark:bg-blue-950/30 dark:border-blue-800 p-4">
+        <div className="flex items-start gap-3">
+          <div className="text-xl">💡</div>
+          <div className="flex-1 text-sm space-y-1.5 text-blue-900 dark:text-blue-100">
+            <p className="font-semibold mb-2">使用说明：</p>
+            <p><strong>1. 首次绑定：</strong>点击交易所名称跳转网页登录账号 → 点击"创建"认证</p>
+            <p><strong>2. 日常更新：</strong>cookies 过期后，重新登录交易所后点击"同步"已有认证记录</p>
+          </div>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-4 min-w-[450px]">
+
+      <div className="flex items-center justify-between text-sm">
+        <div className="flex items-center gap-2 text-muted-foreground">
+          <div className="size-2 rounded-full bg-green-500 animate-pulse"></div>
+          <span>自动抓取中（每5秒）</span>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          onClick={triggerCookieFetch}
+          disabled={fetching}
+        >
+          {fetching ? "刷新中..." : "立即刷新"}
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
         {binanceCard()}
         {okxCard()}
         {bitgetCard()}
@@ -934,12 +1082,12 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {selectedAuthMethod ? "Link to Existing Auth" : "Create New Auth"}
+              {selectedAuthMethod ? "绑定到现有认证" : "创建新认证"}
             </DialogTitle>
             <DialogDescription>
               {selectedAuthMethod
-                ? "Link your cookies to an existing auth method."
-                : "Create a new auth method with your cookies."}
+                ? "将您的 cookies 绑定到现有认证方法。"
+                : "使用您的 cookies 创建新的认证方法。"}
             </DialogDescription>
           </DialogHeader>
           {selectedPlatform && (
@@ -954,7 +1102,7 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
               }}
             >
               <SelectTrigger className="h-auto">
-                <SelectValue placeholder="Select Auth ID">
+                <SelectValue placeholder="选择认证 ID">
                   {renderAuthMethodInfo(selectedAuthMethod, true)}
                 </SelectValue>
               </SelectTrigger>
@@ -974,14 +1122,14 @@ export function BackgroundFetchedCookiesOrJwtTokenList({
           )}
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">Cancel</Button>
+              <Button variant="outline">取消</Button>
             </DialogClose>
             <Button disabled={loading} loading={loading} onClick={handleSync}>
               {selectedAuthMethod && selectedToken
-                ? "Link & Sync"
+                ? "绑定并同步"
                 : selectedAuthMethod
-                ? "Link"
-                : "Create"}
+                ? "绑定"
+                : "创建"}
             </Button>
           </DialogFooter>
         </DialogContent>
