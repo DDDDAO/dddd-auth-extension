@@ -2,7 +2,14 @@
 
 A chrome extension to sync cookies to our platform
 
-### 下载压缩包安装
+### 方法一:通过 Chrome Web Store 安装(推荐)
+
+1. 访问 [Chrome Web Store 插件页面](https://chromewebstore.google.com/detail/dddd-auth-sync/mggdpeglnbmlkkhpbkkigbepdhdgnnik?authuser=0&hl=en)
+2. 点击「添加至 Chrome」按钮
+3. 在弹出窗口中确认安装
+4. 完成!插件图标会出现在浏览器右上角
+
+### 方法二:下载压缩包安装
 
 1. **下载插件包**
    - 点击 [这里下载插件](https://github.com/DDDDAO/dddd-auth-extension/releases/download/nightly/dddd-auth-extension.zip)
