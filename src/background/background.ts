@@ -1,3 +1,267 @@
+import { CreateProgress } from "../types/exchange";
+import { AutoCreateConfig, ContentScriptState, ExtractedApiKeys } from "../types/content-script";
+
+// ==================== 自动化创建状态管理 ====================
+
+interface AutoCreateState {
+  isRunning: boolean;
+  tabId: number | null;
+  config: AutoCreateConfig | null;
+  progress: CreateProgress | null;
+  error: string | null;
+  extractedKeys: ExtractedApiKeys | null;
+  contentScriptReady: boolean;
+  syncedToPlatform: boolean; // 是否已同步到 DDDD 平台
+}
+
+const autoCreateState: AutoCreateState = {
+  isRunning: false,
+  tabId: null,
+  config: null,
+  progress: null,
+  error: null,
+  extractedKeys: null,
+  contentScriptReady: false,
+  syncedToPlatform: false,
+};
+
+// 广播状态更新给所有 Popup
+function broadcastStateUpdate() {
+  chrome.runtime.sendMessage({
+    type: "AUTO_CREATE_STATE_UPDATED",
+    payload: { ...autoCreateState },
+  }).catch(() => {
+    // Popup 可能未打开，忽略错误
+  });
+}
+
+// 向指定 Tab 发送消息
+async function sendToTab(tabId: number, message: Record<string, unknown>): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    chrome.tabs.sendMessage(tabId, message, (response) => {
+      if (chrome.runtime.lastError) {
+        reject(new Error(chrome.runtime.lastError.message));
+      } else {
+        resolve(response);
+      }
+    });
+  });
+}
+
+// 获取交易所 API 管理页面 URL
+function getExchangeApiUrl(exchange: string): string {
+  const urls: Record<string, string> = {
+    Binance: "https://www.binance.com/zh-CN/my/settings/api-management",
+    Okx: "https://www.okx.com/account/my-api",
+    Bitget: "https://www.bitget.com/zh-CN/account/newapi",
+    Bybit: "https://www.bybit.com/app/user/api-management",
+    GateIo: "https://www.gate.io/myaccount/api_key_manage",
+  };
+  return urls[exchange] ?? "";
+}
+
+// 开始自动化创建流程
+async function startAutoCreate(config: AutoCreateConfig): Promise<{ success: boolean; error?: string }> {
+  if (autoCreateState.isRunning) {
+    return { success: false, error: "已有自动化创建任务在运行" };
+  }
+
+  const apiUrl = getExchangeApiUrl(config.exchange);
+  if (!apiUrl) {
+    return { success: false, error: `不支持的交易所: ${config.exchange}` };
+  }
+
+  // 重置状态
+  autoCreateState.isRunning = true;
+  autoCreateState.config = config;
+  autoCreateState.progress = null;
+  autoCreateState.error = null;
+  autoCreateState.extractedKeys = null;
+  autoCreateState.contentScriptReady = false;
+  autoCreateState.syncedToPlatform = false;
+
+  try {
+    // 打开或切换到交易所 API 管理页面
+    // 提取基础域名（去掉 www. 前缀）用于匹配
+    const hostname = new URL(apiUrl).hostname;
+    const baseDomain = hostname.replace(/^www\./, "");
+    const tabs = await chrome.tabs.query({ url: `*://*.${baseDomain}/*` });
+    let targetTab: chrome.tabs.Tab;
+
+    if (tabs.length > 0 && tabs[0].id) {
+      // 已有该交易所的页面，先重置 content script 状态
+      try {
+        await sendToTab(tabs[0].id, { type: "RESET_CONTENT_SCRIPT" });
+      } catch {
+        // 忽略错误，content script 可能未加载
+      }
+      // 切换到该页面并导航到 API 管理页面
+      targetTab = await chrome.tabs.update(tabs[0].id, { active: true, url: apiUrl });
+    } else {
+      // 创建新页面
+      targetTab = await chrome.tabs.create({ url: apiUrl, active: true });
+    }
+
+    if (!targetTab.id) {
+      throw new Error("无法获取页面 ID");
+    }
+
+    autoCreateState.tabId = targetTab.id;
+    broadcastStateUpdate();
+
+    // 等待页面加载完成和 Content Script 就绪
+    await waitForContentScriptReady(targetTab.id, 30000);
+
+    // 发送开始命令给 Content Script
+    console.log("[Background] Sending START_AUTO_CREATE to tab:", targetTab.id);
+    const response = await sendToTab(targetTab.id, {
+      type: "START_AUTO_CREATE",
+      payload: config,
+    });
+    console.log("[Background] START_AUTO_CREATE response:", response);
+
+    if (!(response as { success?: boolean })?.success) {
+      throw new Error((response as { error?: string })?.error ?? "启动失败");
+    }
+
+    return { success: true };
+  } catch (error) {
+    autoCreateState.isRunning = false;
+    autoCreateState.error = error instanceof Error ? error.message : String(error);
+    broadcastStateUpdate();
+    return { success: false, error: autoCreateState.error };
+  }
+}
+
+// 等待 Content Script 就绪
+async function waitForContentScriptReady(tabId: number, timeout: number): Promise<void> {
+  const startTime = Date.now();
+
+  while (Date.now() - startTime < timeout) {
+    if (autoCreateState.contentScriptReady) {
+      return;
+    }
+
+    // 尝试 ping Content Script
+    try {
+      const response = await sendToTab(tabId, { type: "GET_AUTO_CREATE_STATUS" });
+      if (response) {
+        autoCreateState.contentScriptReady = true;
+        return;
+      }
+    } catch {
+      // Content Script 可能还未加载
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+
+  throw new Error("等待页面加载超时，请刷新页面重试");
+}
+
+// 取消自动化创建
+async function cancelAutoCreate(): Promise<void> {
+  if (autoCreateState.tabId) {
+    try {
+      await sendToTab(autoCreateState.tabId, { type: "CANCEL_AUTO_CREATE" });
+    } catch {
+      // 忽略错误
+    }
+  }
+
+  autoCreateState.isRunning = false;
+  autoCreateState.error = "用户取消";
+  broadcastStateUpdate();
+}
+
+// 通知 2FA 完成
+async function notify2FACompleted(): Promise<void> {
+  if (autoCreateState.tabId) {
+    try {
+      await sendToTab(autoCreateState.tabId, { type: "USER_2FA_COMPLETED" });
+    } catch {
+      // 忽略错误
+    }
+  }
+}
+
+// 同步 API 到平台
+async function syncApiToPlatform(data: {
+  exchangePlatform: string;
+  apiKey: string;
+  secret: string;
+  name: string;
+  ip: string;
+  positionSideDual: boolean;
+  isInvitee: boolean;
+}): Promise<{ success: boolean; message?: string }> {
+  try {
+    console.log("[Background] Syncing API to platform:", data.exchangePlatform);
+
+    const response = await fetch("https://ddddapp.com/api/my-exchanges", {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        name: data.name,
+        exchangePlatform: data.exchangePlatform,
+        apiKey: data.apiKey,
+        secret: data.secret,
+        ip: data.ip,
+        positionSideDual: data.positionSideDual,
+        isInvitee: data.isInvitee,
+        isMock: false,
+      }),
+    });
+
+    const result = await response.json();
+    console.log("[Background] Sync API response:", response.status, result);
+
+    // 处理成功响应
+    if (response.ok && result.success) {
+      return { success: true };
+    }
+
+    // 处理各种错误情况，与网站流程一致
+    if (response.status === 401) {
+      return { success: false, message: "未登录或登录已过期，请先登录 DDDD 平台" };
+    }
+
+    if (response.status === 409) {
+      return { success: false, message: "该 API Key 已存在，无需重复添加" };
+    }
+
+    // 处理 IP 验证失败
+    if (result.message?.includes("IP")) {
+      return { success: false, message: "IP 地址无效，请刷新后重试" };
+    }
+
+    // 处理 API Key 验证失败（后端会尝试验证 API Key 是否有效）
+    if (result.message?.includes("API") || result.message?.includes("key") || result.message?.includes("Key")) {
+      return { success: false, message: `API 验证失败: ${result.message}` };
+    }
+
+    // 处理权限问题
+    if (result.message?.includes("permission") || result.message?.includes("权限")) {
+      return { success: false, message: `权限不足: ${result.message}` };
+    }
+
+    // 返回后端提供的错误信息
+    return { success: false, message: result.message || "同步失败，请稍后重试" };
+  } catch (error) {
+    console.error("[Background] Sync API error:", error);
+    // 网络错误
+    if (error instanceof TypeError && error.message.includes("fetch")) {
+      return { success: false, message: "网络连接失败，请检查网络后重试" };
+    }
+    return { success: false, message: "同步失败: " + (error instanceof Error ? error.message : "网络错误") };
+  }
+}
+
+// ==================== 原有功能 ====================
+
 // Function to get the current tab's domain
 function getCurrentTabDomain(callback: (domain: string | null) => void) {
   chrome.tabs.query({ active: true, lastFocusedWindow: true }, function (tabs) {
@@ -153,8 +417,128 @@ function fetchCookiesForDomain(domain: string) {
   });
 }
 
-// Listen for messages from the popup
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+// Listen for messages from the popup and content scripts
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  // ==================== 自动化创建相关消息 ====================
+
+  // Content Script 就绪通知
+  if (message.type === "CONTENT_SCRIPT_READY") {
+    console.log("[Background] Content script ready:", message.payload);
+    if (autoCreateState.tabId === sender.tab?.id) {
+      autoCreateState.contentScriptReady = true;
+    }
+    sendResponse({ success: true });
+    return false;
+  }
+
+  // 进度更新
+  if (message.type === "AUTO_CREATE_PROGRESS") {
+    console.log("[Background] Progress update:", message.payload);
+    autoCreateState.progress = message.payload;
+    broadcastStateUpdate();
+    sendResponse({ success: true });
+    return false;
+  }
+
+  // 错误
+  if (message.type === "AUTO_CREATE_ERROR") {
+    console.error("[Background] Auto create error:", message.payload);
+    autoCreateState.error = message.payload.error;
+    if (!message.payload.recoverable) {
+      autoCreateState.isRunning = false;
+    }
+    broadcastStateUpdate();
+    sendResponse({ success: true });
+    return false;
+  }
+
+  // 需要 2FA
+  if (message.type === "REQUIRE_2FA") {
+    console.log("[Background] 2FA required:", message.payload);
+    // 状态会通过 progress 更新
+    broadcastStateUpdate();
+    sendResponse({ success: true });
+    return false;
+  }
+
+  // 创建完成
+  if (message.type === "AUTO_CREATE_COMPLETED") {
+    console.log("[Background] Auto create completed:", message.payload);
+    autoCreateState.extractedKeys = {
+      apiKey: message.payload.apiKey,
+      secretKey: message.payload.secretKey,
+      createdAt: new Date().toISOString(),
+    };
+    autoCreateState.syncedToPlatform = message.payload.syncedToPlatform ?? false;
+    autoCreateState.isRunning = false;
+    broadcastStateUpdate();
+    sendResponse({ success: true });
+    return false;
+  }
+
+  // 同步到平台
+  if (message.type === "SYNC_API_TO_PLATFORM") {
+    syncApiToPlatform(message.payload)
+      .then((result) => sendResponse(result))
+      .catch((error) => sendResponse({ success: false, message: String(error) }));
+    return true; // 异步响应
+  }
+
+  // 开始自动创建
+  if (message.type === "START_AUTO_CREATE_FROM_POPUP") {
+    startAutoCreate(message.payload)
+      .then((result) => sendResponse(result))
+      .catch((error) => sendResponse({ success: false, error: String(error) }));
+    return true; // 异步响应
+  }
+
+  // 取消自动创建
+  if (message.type === "CANCEL_AUTO_CREATE_FROM_POPUP") {
+    cancelAutoCreate()
+      .then(() => sendResponse({ success: true }))
+      .catch((error) => sendResponse({ success: false, error: String(error) }));
+    return true;
+  }
+
+  // 用户完成 2FA
+  if (message.type === "USER_2FA_COMPLETED_FROM_POPUP") {
+    notify2FACompleted()
+      .then(() => sendResponse({ success: true }))
+      .catch((error) => sendResponse({ success: false, error: String(error) }));
+    return true;
+  }
+
+  // 获取自动创建状态
+  if (message.type === "GET_AUTO_CREATE_STATE") {
+    sendResponse({ ...autoCreateState });
+    return false;
+  }
+
+  // 重置自动创建状态（用于创建完成后重新开始）
+  if (message.type === "RESET_AUTO_CREATE_STATE") {
+    // 先通知 content script 重置
+    if (autoCreateState.tabId) {
+      sendToTab(autoCreateState.tabId, { type: "RESET_CONTENT_SCRIPT" }).catch(() => {
+        // 忽略错误，tab 可能已关闭
+      });
+    }
+
+    // 重置 background 状态
+    autoCreateState.isRunning = false;
+    autoCreateState.tabId = null;
+    autoCreateState.config = null;
+    autoCreateState.progress = null;
+    autoCreateState.error = null;
+    autoCreateState.extractedKeys = null;
+    autoCreateState.contentScriptReady = false;
+    autoCreateState.syncedToPlatform = false;
+    broadcastStateUpdate();
+    sendResponse({ success: true });
+    return false;
+  }
+
+  // ==================== Cookie 同步相关消息 ====================
+
   if (message.type === "GET_COOKIES") {
     chrome.storage.local.get(null, (items) => {
       // Filter only cookie entries

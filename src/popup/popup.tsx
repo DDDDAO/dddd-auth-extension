@@ -4,9 +4,10 @@ import { DDCookie, EnumPlatform, Session } from "../types/auth";
 import { Alert } from "./components/alert";
 import { Button } from "../components/ui/button";
 import { LoginForm } from "./components/login-form";
-import { AuthMethodsList } from "./components/auth-methods-list";
-import { LoaderIcon } from "lucide-react";
-import { BackgroundFetchedCookiesOrJwtTokenList } from "./components/background-fetched-cookies-list";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { CookieSyncTab } from "./components/cookie-sync";
+import { ExchangeManagerTab } from "./components/exchange-manager";
+import { LoaderIcon, CookieIcon, KeyIcon } from "lucide-react";
 
 interface AlertState {
   show: boolean;
@@ -145,8 +146,7 @@ export default function Popup() {
         } catch (err) {
           showAlert({
             title: "错误",
-            message:
-              "删除认证方法时发生错误",
+            message: "删除认证方法时发生错误",
             type: "error",
           });
         } finally {
@@ -165,13 +165,14 @@ export default function Popup() {
             <p className="text-sm text-muted-foreground">加载中...</p>
           </div>
         ) : session ? (
-          <div className="space-y-6 animate-in fade-in duration-300">
+          <div className="space-y-4 animate-in fade-in duration-300">
+            {/* 头部 */}
             <div className="flex items-center justify-between pb-4 border-b">
               <div className="flex items-center gap-4">
                 <img src="/logo-text.svg" alt="Logo" className="h-8" />
-                <div className="flex flex-col space-y-1">
-                  <p className="text-sm text-muted-foreground">欢迎回来</p>
-                  <p className="text-lg font-bold truncate max-w-[200px]" title={session.user.email}>
+                <div className="flex flex-col space-y-0.5">
+                  <p className="text-xs text-muted-foreground">欢迎回来</p>
+                  <p className="text-sm font-bold truncate max-w-[180px]" title={session.user.email}>
                     {session.user.email}
                   </p>
                 </div>
@@ -186,14 +187,31 @@ export default function Popup() {
               </Button>
             </div>
 
-            <BackgroundFetchedCookiesOrJwtTokenList authMethods={authMethods} />
+            {/* Tab 切换 */}
+            <Tabs defaultValue="cookie-sync" className="w-full">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="cookie-sync" className="flex items-center gap-1.5">
+                  <CookieIcon className="size-4" />
+                  Cookie 同步
+                </TabsTrigger>
+                <TabsTrigger value="exchange-manager" className="flex items-center gap-1.5">
+                  <KeyIcon className="size-4" />
+                  交易所管理
+                </TabsTrigger>
+              </TabsList>
 
-            <AuthMethodsList
-              methods={authMethods}
-              actionLoading={actionLoading}
-              onUpdate={() => {}}
-              onDelete={handleDelete}
-            />
+              <TabsContent value="cookie-sync" className="mt-4">
+                <CookieSyncTab
+                  authMethods={authMethods}
+                  actionLoading={actionLoading}
+                  onDelete={handleDelete}
+                />
+              </TabsContent>
+
+              <TabsContent value="exchange-manager" className="mt-4">
+                <ExchangeManagerTab onRefreshAuthMethods={fetchAuthMethods} />
+              </TabsContent>
+            </Tabs>
           </div>
         ) : (
           <LoginForm
