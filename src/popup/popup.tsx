@@ -1,12 +1,13 @@
 import { useState, useEffect } from "react";
 import { AuthService } from "../services/auth";
-import { DDCookie, EnumPlatform, Session } from "../types/auth";
+import { Session } from "../types/auth";
 import { Alert } from "./components/alert";
 import { Button } from "../components/ui/button";
 import { LoginForm } from "./components/login-form";
-import { AuthMethodsList } from "./components/auth-methods-list";
-import { LoaderIcon } from "lucide-react";
-import { BackgroundFetchedCookiesOrJwtTokenList } from "./components/background-fetched-cookies-list";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
+import { CookieSync } from "./components/cookie-sync";
+import { ApiManager } from "./components/api-manager";
+import { LoaderIcon, Cookie, Key, LogOut } from "lucide-react";
 
 interface AlertState {
   show: boolean;
@@ -20,10 +21,8 @@ export default function Popup() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [session, setSession] = useState<Session | null>(null);
-  const [authMethods, setAuthMethods] = useState<DDCookie[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [alert, setAlert] = useState<AlertState>({
     show: false,
     title: "",
@@ -46,17 +45,7 @@ export default function Popup() {
   const checkSession = async () => {
     const sessionData = await AuthService.getCurrentSession();
     setSession(sessionData);
-    if (sessionData) {
-      fetchAuthMethods();
-    }
     setLoading(false);
-  };
-
-  const fetchAuthMethods = async () => {
-    const response = await AuthService.getAuthMethods();
-    if (response?.success) {
-      setAuthMethods(response.data);
-    }
   };
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -73,7 +62,6 @@ export default function Popup() {
           setSession(sessionData);
           setEmail("");
           setPassword("");
-          fetchAuthMethods();
         } else {
           setError("登录成功但获取会话数据失败。");
         }
@@ -98,7 +86,6 @@ export default function Popup() {
           const success = await AuthService.logout();
           if (success) {
             setSession(null);
-            setAuthMethods([]);
           } else {
             showAlert({
               title: "错误",
@@ -119,81 +106,59 @@ export default function Popup() {
     });
   };
 
-  const handleDelete = async (id: number, platform: EnumPlatform) => {
-    showAlert({
-      title: "确认删除",
-      message: "确定要删除此认证方法吗？",
-      type: "confirm",
-      onConfirm: async () => {
-        setActionLoading(id);
-        try {
-          const success = await AuthService.deleteAuthMethod(id, platform);
-          if (success) {
-            await fetchAuthMethods();
-            showAlert({
-              title: "成功",
-              message: "认证方法删除成功",
-              type: "info",
-            });
-          } else {
-            showAlert({
-              title: "错误",
-              message: "删除认证方法失败",
-              type: "error",
-            });
-          }
-        } catch (err) {
-          showAlert({
-            title: "错误",
-            message:
-              "删除认证方法时发生错误",
-            type: "error",
-          });
-        } finally {
-          setActionLoading(null);
-        }
-      },
-    });
-  };
-
   return (
     <div className="w-[700px] max-h-[600px] overflow-auto hide-scrollbar">
-      <div className="p-6">
+      <div className="p-4">
         {loading ? (
           <div className="flex flex-col justify-center items-center h-48 space-y-4">
             <LoaderIcon className="size-8 animate-spin text-primary" />
             <p className="text-sm text-muted-foreground">加载中...</p>
           </div>
         ) : session ? (
-          <div className="space-y-6 animate-in fade-in duration-300">
-            <div className="flex items-center justify-between pb-4 border-b">
-              <div className="flex items-center gap-4">
-                <img src="/logo-text.svg" alt="Logo" className="h-8" />
-                <div className="flex flex-col space-y-1">
-                  <p className="text-sm text-muted-foreground">欢迎回来</p>
-                  <p className="text-lg font-bold truncate max-w-[200px]" title={session.user.email}>
+          <div className="space-y-4 animate-in fade-in duration-300">
+            {/* Header */}
+            <div className="flex items-center justify-between pb-3 border-b">
+              <div className="flex items-center gap-3">
+                <img src="/logo-text.svg" alt="Logo" className="h-7" />
+                <div className="flex flex-col">
+                  <p className="text-xs text-muted-foreground">欢迎回来</p>
+                  <p className="text-sm font-semibold truncate max-w-[180px]" title={session.user.email}>
                     {session.user.email}
                   </p>
                 </div>
               </div>
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 onClick={handleLogout}
-                className="hover:bg-destructive hover:text-destructive-foreground transition-colors"
+                className="text-muted-foreground hover:text-destructive"
               >
-                退出登录
+                <LogOut className="w-4 h-4 mr-1.5" />
+                退出
               </Button>
             </div>
 
-            <BackgroundFetchedCookiesOrJwtTokenList authMethods={authMethods} />
+            {/* Tabs */}
+            <Tabs defaultValue="cookie-sync" className="w-full">
+              <TabsList className="grid w-full grid-cols-2 h-10">
+                <TabsTrigger value="cookie-sync" className="flex items-center gap-1.5 text-sm">
+                  <Cookie className="w-4 h-4" />
+                  Cookie 同步
+                </TabsTrigger>
+                <TabsTrigger value="api-manager" className="flex items-center gap-1.5 text-sm">
+                  <Key className="w-4 h-4" />
+                  API 管理
+                </TabsTrigger>
+              </TabsList>
 
-            <AuthMethodsList
-              methods={authMethods}
-              actionLoading={actionLoading}
-              onUpdate={() => {}}
-              onDelete={handleDelete}
-            />
+              <TabsContent value="cookie-sync" className="mt-4">
+                <CookieSync session={session} />
+              </TabsContent>
+
+              <TabsContent value="api-manager" className="mt-4">
+                <ApiManager session={session} />
+              </TabsContent>
+            </Tabs>
           </div>
         ) : (
           <LoginForm

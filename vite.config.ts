@@ -15,9 +15,12 @@ export default defineConfig({
       input: {
         popup: resolve(__dirname, "src/popup/index.html"),
         background: resolve(__dirname, "src/background/background.ts"),
+        // Content Script 入口
+        "content/binance": resolve(__dirname, "src/content/binance/index.ts"),
       },
       output: {
         entryFileNames: "[name].js",
+        chunkFileNames: "chunks/[name].[hash].js",
         assetFileNames: (assetInfo) => {
           const info = assetInfo.name.split(".");
           const extType = info[info.length - 1];

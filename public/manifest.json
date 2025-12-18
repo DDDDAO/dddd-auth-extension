@@ -1,15 +1,17 @@
 {
   "manifest_version": 3,
-  "name": "DDDD Auth Sync",
-  "version": "1.3.0",
-  "description": "Sync authentication cookies with DDDD platform",
+  "name": "DDDD Exchange Helper",
+  "version": "2.0.0",
+  "description": "DDDD 交易所助手 - Cookie 同步 & API 管理",
   "permissions": [
     "cookies",
     "storage",
     "activeTab",
     "webRequest",
     "identity",
-    "identity.email"
+    "identity.email",
+    "scripting",
+    "notifications"
   ],
   "host_permissions": [
     "*://*.binance.com/*",
@@ -21,6 +23,16 @@
     "*://*.gate.com/*",
     "*://*.gate.io/*",
     "*://*.ddddapp.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.binance.com/*/my/settings/api-management*",
+        "*://www.binance.com/*/usercenter/settings/api-management*"
+      ],
+      "js": ["content/binance.js"],
+      "run_at": "document_end"
+    }
   ],
   "action": {
     "default_popup": "src/popup/index.html",

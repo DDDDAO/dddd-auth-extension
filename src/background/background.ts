@@ -1,3 +1,34 @@
+// ==================== API Manager Types ====================
+interface ApiManagerState {
+  isCreating: boolean;
+  currentPlatform: string | null;
+  currentTabId: number | null;
+  progress: {
+    step: string;
+    message: string;
+    progress: number;
+  } | null;
+}
+
+// API 管理状态
+const apiManagerState: ApiManagerState = {
+  isCreating: false,
+  currentPlatform: null,
+  currentTabId: null,
+  progress: null,
+};
+
+// 交易所 API 管理页面 URL
+const EXCHANGE_API_URLS: Record<string, string> = {
+  Binance: "https://www.binance.com/zh-CN/my/settings/api-management",
+  Okx: "https://www.okx.com/account/my-api",
+  Bitget: "https://www.bitget.com/zh-CN/account/newapi",
+  Bybit: "https://www.bybit.com/user/api-management",
+  GateIo: "https://www.gate.io/myaccount/api_key_manage",
+};
+
+// ==================== Cookie Functions ====================
+
 // Function to get the current tab's domain
 function getCurrentTabDomain(callback: (domain: string | null) => void) {
   chrome.tabs.query({ active: true, lastFocusedWindow: true }, function (tabs) {
@@ -222,6 +253,71 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     sendResponse({ success: true });
     return true;
   }
+
+  // ==================== API Manager Messages ====================
+
+  // 开始创建 API
+  if (message.type === "START_API_CREATION") {
+    handleStartApiCreation(message.payload, sendResponse);
+    return true;
+  }
+
+  // 取消创建 API
+  if (message.type === "ABORT_API_CREATION") {
+    handleAbortApiCreation(sendResponse);
+    return true;
+  }
+
+  // Content Script 就绪通知
+  if (message.type === "CONTENT_SCRIPT_READY") {
+    console.log("[Background] Content script ready:", message.payload);
+    handleContentScriptReady(message.payload);
+    return false;
+  }
+
+  // 创建进度更新
+  if (message.type === "CREATION_PROGRESS") {
+    apiManagerState.progress = message.payload;
+    // 转发到 Popup
+    broadcastToPopup(message);
+    return false;
+  }
+
+  // API Key 捕获完成
+  if (message.type === "API_KEY_CAPTURED") {
+    handleApiKeyCaptured(message.payload, sendResponse);
+    return true;
+  }
+
+  // 用户操作需求
+  if (message.type === "USER_ACTION_REQUIRED") {
+    // 发送系统通知
+    chrome.notifications.create({
+      type: "basic",
+      iconUrl: "icon128.png",
+      title: "DDDD API 助手",
+      message: message.payload.message,
+      priority: 2,
+    });
+    // 转发到 Popup
+    broadcastToPopup(message);
+    return false;
+  }
+
+  // 创建错误
+  if (message.type === "CREATION_ERROR") {
+    apiManagerState.isCreating = false;
+    apiManagerState.progress = null;
+    // 转发到 Popup
+    broadcastToPopup(message);
+    return false;
+  }
+
+  // 获取 API 管理状态
+  if (message.type === "GET_API_MANAGER_STATE") {
+    sendResponse(apiManagerState);
+    return false;
+  }
 });
 
 // Listen to web requests and fetch cookies/tokens based on the current tab
@@ -309,3 +405,266 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     }
   }
 });
+
+// ==================== API Manager Functions ====================
+
+/**
+ * 处理开始创建 API 请求
+ */
+async function handleStartApiCreation(
+  payload: {
+    exchange: string;
+    ipWhitelist: string[];
+    permissions: {
+      spotTrading: boolean;
+      futuresTrading: boolean;
+      withdrawal: boolean;
+    };
+  },
+  sendResponse: (response: any) => void
+): Promise<void> {
+  try {
+    console.log("[Background] Starting API creation for:", payload.exchange);
+
+    // 检查是否已有创建流程在进行
+    if (apiManagerState.isCreating) {
+      sendResponse({
+        success: false,
+        error: "已有创建流程正在进行",
+      });
+      return;
+    }
+
+    // 获取交易所 API 管理页面 URL
+    const url = EXCHANGE_API_URLS[payload.exchange];
+    if (!url) {
+      sendResponse({
+        success: false,
+        error: `不支持的交易所: ${payload.exchange}`,
+      });
+      return;
+    }
+
+    // 更新状态
+    apiManagerState.isCreating = true;
+    apiManagerState.currentPlatform = payload.exchange;
+    apiManagerState.progress = {
+      step: "navigating",
+      message: "正在打开交易所页面...",
+      progress: 5,
+    };
+
+    // 存储配置到 storage，供 content script 使用
+    await chrome.storage.local.set({
+      apiCreationConfig: {
+        exchange: payload.exchange,
+        ipWhitelist: payload.ipWhitelist,
+        permissions: payload.permissions,
+        apiName: `DDDD-${Date.now()}`,
+      },
+    });
+
+    // 打开交易所 API 管理页面
+    const tab = await chrome.tabs.create({ url, active: true });
+    apiManagerState.currentTabId = tab.id || null;
+
+    console.log("[Background] Opened exchange page:", url, "tab:", tab.id);
+
+    sendResponse({
+      success: true,
+      tabId: tab.id,
+      message: "正在打开交易所页面...",
+    });
+  } catch (error) {
+    console.error("[Background] Error starting API creation:", error);
+    apiManagerState.isCreating = false;
+    apiManagerState.currentPlatform = null;
+    sendResponse({
+      success: false,
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
+  }
+}
+
+/**
+ * 处理取消创建 API 请求
+ */
+async function handleAbortApiCreation(
+  sendResponse: (response: any) => void
+): Promise<void> {
+  try {
+    if (!apiManagerState.isCreating) {
+      sendResponse({
+        success: false,
+        error: "没有正在进行的创建流程",
+      });
+      return;
+    }
+
+    // 向 content script 发送取消消息
+    if (apiManagerState.currentTabId) {
+      await chrome.tabs.sendMessage(apiManagerState.currentTabId, {
+        type: "ABORT_API_CREATION",
+      });
+    }
+
+    // 重置状态
+    apiManagerState.isCreating = false;
+    apiManagerState.currentPlatform = null;
+    apiManagerState.currentTabId = null;
+    apiManagerState.progress = null;
+
+    // 清除存储的配置
+    await chrome.storage.local.remove("apiCreationConfig");
+
+    sendResponse({ success: true });
+  } catch (error) {
+    console.error("[Background] Error aborting API creation:", error);
+    sendResponse({
+      success: false,
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
+  }
+}
+
+/**
+ * 处理 Content Script 就绪通知
+ */
+async function handleContentScriptReady(payload: {
+  platform: string;
+  url: string;
+}): Promise<void> {
+  console.log("[Background] Content script ready:", payload);
+
+  // 如果正在创建且平台匹配，发送创建配置
+  if (
+    apiManagerState.isCreating &&
+    apiManagerState.currentPlatform === payload.platform
+  ) {
+    // 获取存储的配置
+    const { apiCreationConfig } = await chrome.storage.local.get(
+      "apiCreationConfig"
+    );
+
+    if (apiCreationConfig && apiManagerState.currentTabId) {
+      // 向 content script 发送开始创建消息
+      chrome.tabs.sendMessage(apiManagerState.currentTabId, {
+        type: "START_API_CREATION",
+        payload: apiCreationConfig,
+      });
+    }
+  }
+}
+
+/**
+ * 处理 API Key 捕获完成
+ */
+async function handleApiKeyCaptured(
+  payload: {
+    platform: string;
+    apiKey: string;
+    secretKey: string;
+    permissions: {
+      spotTrading: boolean;
+      futuresTrading: boolean;
+      withdrawal: boolean;
+    };
+    ipWhitelist: string[];
+  },
+  sendResponse: (response: any) => void
+): Promise<void> {
+  try {
+    console.log("[Background] API Key captured for:", payload.platform);
+
+    // 同步到后端
+    const syncResult = await syncApiKeyToBackend(payload);
+
+    // 重置状态
+    apiManagerState.isCreating = false;
+    apiManagerState.currentPlatform = null;
+    apiManagerState.currentTabId = null;
+    apiManagerState.progress = null;
+
+    // 清除存储的配置
+    await chrome.storage.local.remove("apiCreationConfig");
+
+    // 发送系统通知
+    chrome.notifications.create({
+      type: "basic",
+      iconUrl: "icon128.png",
+      title: "API 创建成功",
+      message: `${payload.platform} API Key 已创建并同步到 DDDD 平台`,
+      priority: 2,
+    });
+
+    sendResponse({
+      success: syncResult.success,
+      message: syncResult.message,
+    });
+  } catch (error) {
+    console.error("[Background] Error handling API key captured:", error);
+    sendResponse({
+      success: false,
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
+  }
+}
+
+/**
+ * 同步 API Key 到后端
+ */
+async function syncApiKeyToBackend(payload: {
+  platform: string;
+  apiKey: string;
+  secretKey: string;
+  permissions: {
+    spotTrading: boolean;
+    futuresTrading: boolean;
+    withdrawal: boolean;
+  };
+  ipWhitelist: string[];
+}): Promise<{ success: boolean; message?: string }> {
+  try {
+    const API_BASE_URL = "https://ddddapp.com";
+
+    // 转换权限格式
+    const permissions: string[] = [];
+    if (payload.permissions.spotTrading) permissions.push("spot");
+    if (payload.permissions.futuresTrading) permissions.push("futures");
+
+    const response = await fetch(`${API_BASE_URL}/api/user-api-keys`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        platform: payload.platform,
+        apiKey: payload.apiKey,
+        secretKey: payload.secretKey,
+        permissions,
+        ipWhitelist: payload.ipWhitelist,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (data.success) {
+      return { success: true };
+    }
+
+    return { success: false, message: data.message || "同步失败" };
+  } catch (error) {
+    console.error("[Background] Error syncing API key:", error);
+    return { success: false, message: "网络错误" };
+  }
+}
+
+/**
+ * 广播消息到 Popup
+ */
+function broadcastToPopup(message: any): void {
+  chrome.runtime.sendMessage(message).catch(() => {
+    // Popup 可能未打开，忽略错误
+  });
+}
